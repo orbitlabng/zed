@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Try ZED free | ZED</title><meta name="description" content="Try ZED free in your browser. No sign-up needed."><link rel="stylesheet" href="assets/site-pro.css"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><style>#log{min-height:260px;max-height:520px;overflow:auto;text-align:left;padding:14px}.m{margin:10px 0;white-space:pre-wrap}.m b{display:block;font-size:.8rem;opacity:.7}#f{display:flex;gap:8px;margin-top:12px}#f input{flex:1}</style></head><body><header class="top"><a class="brand" href="index.html">ZED</a><button class="menu" type="button" aria-label="Menu" aria-expanded="false">Menu</button><nav><a href="index.html">Home</a><a href="about.html">About</a><a href="features.html">Features</a><a href="assistant.html">AI Assistant</a><a href="voice.html">Voice</a><a href="holo-lab.html">Holo Lab</a><a href="images.html">Images</a><a href="looks.html">Looks</a><a href="gallery.html">Gallery</a><a href="try.html" class="on">Try Z free</a><a href="pricing.html">Pricing</a><a href="partners.html">Partners</a><a href="help.html">Help</a><a href="contact.html">Contact</a></nav><div class="acct"><a class="btn small" href="pricing.html">Plans</a></div></header><main><section class="wrap mid center"><h1>Try ZED free</h1><p class="dim">No sign-up. Ask ZED anything and see how it answers. You get a few free messages a day.</p><div class="panel" style="max-width:720px;margin:24px auto"><div id="log"></div><form id="f" autocomplete="off"><input id="q" placeholder="Ask ZED something..." maxlength="1000" required><button class="btn" id="go" type="submit">Send</button></form><p class="fine" id="left"></p></div><p class="dim">Want more messages and the full app? <a href="pricing.html">See the plans</a>.</p></section></main><footer><div class="cols"><div><b>ZED</b><p>A personal AI assistant for Windows.</p></div><div><a href="features.html">Features</a><a href="holo-lab.html">Holo Lab</a><a href="images.html">Images</a><a href="pricing.html">Pricing</a></div><div><a href="help.html">Help Centre</a><a href="contact.html">Contact and support</a><a href="assets/ZED-User-Guide.pdf">User guide (PDF)</a></div></div><p class="fine">&copy; ZED. All rights reserved.</p></footer><script src="js/site-config.js"></script><script src="js/static.js"></script><script>
+(function () {
+  var c = window.ZED_SITE || {}, url = String(c.supabaseUrl || '').replace(/\/+$/, ''), key = c.supabaseAnonKey || '';
+  var ready = /^https:\/\//i.test(url) && !/YOUR-PROJECT/i.test(url) && !!key && !/PASTE-YOUR/i.test(key);
+  var hist = [], log = document.getElementById('log'), f = document.getElementById('f'), q = document.getElementById('q'), go = document.getElementById('go'), left = document.getElementById('left');
+  function add(who, t) { var d = document.createElement('div'); d.className = 'm'; var b = document.createElement('b'); b.textContent = who; d.appendChild(b); d.appendChild(document.createTextNode(t)); log.appendChild(d); log.scrollTop = log.scrollHeight; }
+  add('ZED', 'Hi! I am ZED. Ask me anything to see what I can do.');
+  if (!ready) { go.disabled = true; q.disabled = true; left.textContent = 'The free preview opens once the website is connected to its server.'; return; }
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var t = q.value.trim(); if (!t) return;
+    add('You', t); hist.push({ role: 'user', content: t }); q.value = ''; go.disabled = true;
+    fetch(url + '/functions/v1/zed-try', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: key, Authorization: 'Bearer ' + key }, body: JSON.stringify({ messages: hist }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        if (!x.ok) { hist.pop(); add('ZED', x.j.error || 'Something went wrong. Try again.'); if (x.j.limit) { go.disabled = true; q.disabled = true; } return; }
+        hist.push({ role: 'assistant', content: x.j.text }); add('ZED', x.j.text);
+        if (typeof x.j.left === 'number') left.textContent = x.j.left + ' free messages left today.';
+      })
+      .catch(function () { hist.pop(); add('ZED', 'Could not reach ZED. Check your connection and try again.'); })
+      .then(function () { if (!(q.disabled)) { go.disabled = false; q.focus(); } });
+  });
+})();
+</script></body></html>

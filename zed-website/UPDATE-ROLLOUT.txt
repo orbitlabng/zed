@@ -1,0 +1,20 @@
+ZED website: release channels and Download / Update button
+
+WHAT IT DOES
+- Admin > Releases: pick the plan (General, Pro or Pro Max), add the version and link, then Add release.
+- Each plan has its own newest active release. Switch off a release to roll that plan back.
+- Customers see:
+  Download ZED for Windows   if they have never downloaded that plan's release
+  Update ZED to X            if they downloaded an older version
+  Download ZED X again       if they already have the latest version
+- Each click is recorded, so the label is correct the next time they log in.
+
+DEPLOY (in this order)
+1. Supabase > SQL Editor: run supabase/upgrade-rollout.sql once.
+2. Netlify: drag the whole website folder to app.netlify.com/drop.
+3. In Admin > Releases, add a release for each plan you ship, using the direct installer link (for example a GitHub Release asset).
+
+NOTES
+- The old download_url setting is still a fallback for when no release exists for a plan.
+- app_builds (from v12) is no longer used by the account page. Releases replaces it.
+- The installer itself (Electron build, desktop and Start menu shortcuts) is separate from this website. Check it on a clean Windows PC before you roll out.

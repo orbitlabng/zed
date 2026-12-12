@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Your ZED deal</title><link rel="stylesheet" href="assets/site-pro.css"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<style>#app input:not([type=checkbox]),#app select{width:100%;padding:10px;margin:6px 0 12px;border:1px solid #c9d1dc;border-radius:6px;font:inherit;box-sizing:border-box}#app .row{display:flex;gap:10px;flex-wrap:wrap}#app .row>*{flex:1}#app .err{color:#b3261e}#app .ok{color:#17692f}#app table{width:100%;border-collapse:collapse}#app td{padding:6px 4px;border-bottom:1px solid #e4e8ee}</style></head><body>
+<header class="top"><a class="brand" href="index.html">ZED</a><div class="acct"><a href="index.html">Home</a></div></header>
+<main><section class="wrap narrow"><div id="app"><p class="dim">Loading...</p></div></section></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="js/site-config.js"></script>
+<script>
+(function(){
+var C=window.ZED_SITE||{},R=document.getElementById('app'),tok=location.hash.slice(1);
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+if(!C.supabaseUrl||/YOUR-PROJECT/.test(C.supabaseUrl)||!C.supabaseAnonKey||/PASTE-YOUR/.test(C.supabaseAnonKey)){R.innerHTML='<h1>Not set up yet</h1>';return}
+var sb=supabase.createClient(C.supabaseUrl,C.supabaseAnonKey);
+function msg(id,t,ok){var e=document.getElementById(id);if(e){e.className=ok?'ok':'err';e.textContent=t}}
+function authBox(){return '<h2>Sign in to continue</h2><p class="dim">Use the account this deal should belong to.</p><input id="an" placeholder="Full name (new accounts only)"><input id="ae" type="email" placeholder="Email"><input id="ap" type="password" placeholder="Password (8+ characters)"><div class="row"><button class="btn" id="si">Sign in</button><button class="btn ghost" id="su">Create account</button></div><p id="amsg"></p>'}
+function bindAuth(){document.getElementById('si').onclick=async function(){var r=await sb.auth.signInWithPassword({email:ae.value.trim(),password:ap.value});if(r.error)return msg('amsg',r.error.message);load()};
+ document.getElementById('su').onclick=async function(){if(ap.value.length<8)return msg('amsg','Password must be 8+ characters.');var r=await sb.auth.signUp({email:ae.value.trim(),password:ap.value,options:{data:{full_name:an.value.trim()}}});if(r.error)return msg('amsg',r.error.message);if(r.data.session)return load();msg('amsg','Account created. Check your email to confirm, then sign in here again.',true)}}
+function payBlock(pi){return '<h2>Payment</h2><p>Amount due now: <b>$'+esc(pi.usd)+'</b> or <b>&#8358;'+Number(pi.ngn||0).toLocaleString()+'</b></p><div class="panel" style="white-space:pre-wrap">'+esc(pi.bank||'Payment details have not been added yet.')+(pi.wallet?'\n\nCrypto wallet:\n'+esc(pi.wallet):'')+'</div><p class="dim small">Pay to the details above only, then upload your payment screenshot. Your deal is unlocked after the founder confirms the payment.</p><div class="row"><select id="cu"><option value="NGN">Paid in Naira</option><option value="USD">Paid in Dollars</option></select><select id="mt"><option>Bank transfer</option><option>Crypto</option></select></div><input id="am" type="number" step="0.01" value="'+esc(pi.ngn)+'"><input id="rf" placeholder="Payment reference / transaction ID"><input id="pf" type="file" accept="image/png,image/jpeg,image/webp"><button class="btn" id="sp">Submit payment proof</button><p id="m2"></p>'}
+function bindPay(pi,uid){document.getElementById('cu').onchange=function(){am.value=cu.value==='USD'?pi.usd:pi.ngn};
+ document.getElementById('sp').onclick=async function(){var f=pf.files[0],a=+am.value;if(!(a>0)||rf.value.trim().length<4||!f)return msg('m2','Enter the amount, your payment reference and attach the screenshot.');if(f.size>5242880)return msg('m2','The screenshot must be under 5 MB.');msg('m2','Uploading...',true);var path=uid+'/'+Date.now()+'-'+f.name.replace(/[^\w.\-]/g,'_');var up=await sb.storage.from('proofs').upload(path,f,{contentType:f.type});if(up.error)return msg('m2',up.error.message);var r=await sb.rpc('submit_deal_payment',{tok:tok,amt:a,cur:cu.value,mth:mt.value,ref:rf.value.trim(),proof:path});if(r.error)return msg('m2',r.error.message);msg('m2','Received. The founder will confirm your payment and unlock your deal.',true);setTimeout(load,1500)}}
+async function load(){
+ var s=(await sb.auth.getSession()).data.session,d=(await sb.rpc('get_deal',{tok:tok})).data;
+ if(!tok||!d){R.innerHTML='<h1>This link is not valid</h1><p class="dim">Check the link you were sent, or contact the founder.</p>';return}
+ var dash=null,h='<h1>'+esc(d.name)+'</h1>';
+ if(d.status==='cancelled'||d.status==='expired'||d.status==='suspended'){R.innerHTML=h+'<p class="dim">'+(d.status==='expired'?'This offer has expired. Please ask the founder for a new link.':d.status==='suspended'?'This partnership is currently suspended. Please contact the founder.':'This deal is no longer available. Please contact the founder.')+'</p>';return}
+ if(d.status==='taken'){if(!s){R.innerHTML=h+'<p class="dim">This deal is already linked to an account. Sign in with that account.</p>'+authBox();bindAuth();return}
+  R.innerHTML=h+'<p class="err">This deal is linked to a different account. Sign out and sign in with the account that accepted it.</p><p><button class="btn ghost" id="lo">Sign out</button></p>';document.getElementById('lo').onclick=async function(){await sb.auth.signOut();load()};return}
+ var rate=d.rate||1500,n=function(u){return Number(Math.round(u*rate)).toLocaleString()};
+ var fees='<div class="panel"><table><tr><td>One-time setup</td><td><b>$'+esc(d.setup_usd)+'</b> (&#8358;'+n(d.setup_usd)+')</td></tr><tr><td>Monthly</td><td><b>$'+esc(d.monthly_usd)+'</b> (&#8358;'+n(d.monthly_usd)+')</td></tr>'+(d.commission_pct>0?'<tr><td>Commission on people you refer</td><td><b>'+esc(d.commission_pct)+'%</b> for '+esc(d.commission_months)+' months per customer</td></tr>':'')+'</table></div>';
+ if(d.status==='offered'){
+  R.innerHTML=h+'<p class="dim">Your private deal. Read the agreement, accept it, then pay to unlock your ZED.</p>'+fees+'<h2>Agreement</h2><div class="panel" style="white-space:pre-wrap">'+esc(d.agreement)+'</div>'+(s?'<input id="sg" placeholder="Type your full name to agree"><label><input type="checkbox" id="ck" style="width:auto"> I have read and accept this agreement</label><p><button class="btn" id="ac">Accept deal</button></p><p id="m1"></p>':authBox());
+  if(!s)return bindAuth();
+  document.getElementById('ac').onclick=async function(){if(!ck.checked)return msg('m1','Tick the box to accept.');var r=await sb.rpc('accept_deal',{tok:tok,signer:sg.value});if(r.error)return msg('m1',r.error.message);load()};return}
+ var out=h+fees+'<p class="dim">Agreement accepted by '+esc(d.signer)+' on '+new Date(d.accepted_at).toLocaleDateString()+'.</p>';
+ if(d.status==='active'){
+  var db=(await sb.rpc('partner_dashboard',{tok:tok})).data||{};
+  out+='<h2>Your ZED</h2><p>'+(d.paid_until?'Active until <b>'+new Date(d.paid_until).toLocaleDateString()+'</b>.':'Active, no expiry date.')+'</p>';
+  var dl=[];if(/^https:\/\//.test(d.download_url||''))dl.push({t:'Your ZED',u:d.download_url,n:'Built for your deal'});(db.assets||[]).forEach(function(a){dl.push({t:a.title+(a.version?' '+a.version:''),u:a.url,n:a.notes})});
+  out+=dl.length?dl.map(function(a){return '<div class="panel" style="margin:8px 0"><b>'+esc(a.t)+'</b><p class="dim">'+esc(a.n)+'</p><a class="btn" href="'+esc(a.u)+'">Download</a></div>'}).join(''):'<p class="dim">Your ZED build is being prepared. The founder will add your download here.</p>';
+  if((db.notices||[]).length)out+='<h2>News</h2>'+db.notices.map(function(x){return '<div class="panel" style="margin:8px 0"><b>'+esc(x.title)+'</b><p class="dim">'+esc(x.body)+'</p></div>'}).join('');
+  var link=location.origin+location.pathname.replace(/[^\/]*$/,'')+'app.html?ref='+db.ref_code+'#signup';
+  out+='<h2>Your referrals</h2>'+(db.ref_disabled?'<p class="err">Your referral link is switched off.</p>':'<input id="rl" readonly value="'+esc(link)+'"><button class="btn ghost" id="cl">Copy link</button>')+'<div class="row"><div class="panel"><b>'+(db.clicks||0)+'</b><br>link taps</div><div class="panel"><b>'+(db.signups||0)+'</b><br>sign-ups</div><div class="panel"><b>'+(db.paying||0)+'</b><br>paying</div></div>'+((db.referrals||[]).length?'<table>'+db.referrals.map(function(r){return '<tr><td>'+esc(r.name)+'</td><td>'+new Date(r.joined).toLocaleDateString()+'</td><td>'+esc(r.status)+'</td></tr>'}).join('')+'</table>':'<p class="dim">No sign-ups yet.</p>');
+  if(d.commission_pct>0)out+='<h2>Commission</h2><p class="dim">'+esc(d.commission_pct)+'% of each payment from people you refer, for '+esc(d.commission_months)+' months per customer.</p><div class="row"><div class="panel"><b>$'+esc(db.pending)+'</b><br>waiting</div><div class="panel"><b>$'+esc(db.available)+'</b><br>available</div><div class="panel"><b>$'+esc(db.requested)+'</b><br>requested</div><div class="panel"><b>$'+esc(db.paid)+'</b><br>paid</div></div><button class="btn" id="rq">Request payout</button> <span class="dim small">Minimum $'+esc(db.min_payout)+'</span><p id="m3"></p>';
+  if((db.payments||[]).length)out+='<h2>Payments and receipts</h2><table>'+db.payments.map(function(p,i){return '<tr><td>'+new Date(p.date).toLocaleDateString()+'</td><td>'+(p.currency==='NGN'?'&#8358;':'$')+esc(p.amount)+'</td><td>'+esc(p.reference)+'</td><td><button class="btn ghost small" data-rc="'+i+'">Print</button></td></tr>'}).join('')+'</table>';
+  if(d.pending_payment)out+='<p class="dim">A payment is waiting for the founder to confirm.</p>';
+  dash=db}
+ else if(d.pending_payment)out+='<h2>Payment</h2><p>Your payment proof was received. The founder will confirm it and unlock your deal.</p>';
+ var pi=(d.pending_payment?null:(await sb.rpc('deal_payment_info',{tok:tok})).data);
+ if(pi&&pi.usd>0)out+=(d.status==='active'?'<h2>Next month</h2>':'')+payBlock(pi);
+ R.innerHTML=out+'<p><button class="btn ghost" id="lo">Sign out</button></p>';
+ document.getElementById('lo').onclick=async function(){await sb.auth.signOut();load()};
+ if(dash){var cl=document.getElementById('cl');if(cl)cl.onclick=function(){var i=document.getElementById('rl');i.select();try{navigator.clipboard.writeText(i.value)}catch(e){}cl.textContent='Copied'};
+  var rq=document.getElementById('rq');if(rq)rq.onclick=async function(){var r=await sb.rpc('request_payout',{tok:tok});msg('m3',r.error?r.error.message:'Payout requested. The founder will pay you and record the reference.',!r.error);if(!r.error)setTimeout(load,1500)};
+  document.querySelectorAll('[data-rc]').forEach(function(b){b.onclick=function(){var p=dash.payments[+b.dataset.rc],w=window.open('','_blank');if(!w)return;w.document.write('<title>Receipt</title><body style="font-family:sans-serif;padding:30px"><h2>Payment receipt</h2><p>Deal: '+esc(d.name)+'</p><p>Date: '+new Date(p.date).toLocaleDateString()+'</p><p>Amount: '+(p.currency==='NGN'?'NGN ':'USD ')+esc(p.amount)+'</p><p>Reference: '+esc(p.reference)+'</p><p>Received by ZED.</p></body>');w.document.close();w.print()}})}
+ if(pi&&pi.usd>0)bindPay(pi,s.user.id)}
+window.addEventListener('hashchange',function(){tok=location.hash.slice(1);load()});
+load();
+})();
+</script></body></html>

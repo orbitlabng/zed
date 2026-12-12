@@ -1,0 +1,25 @@
+ZED website v12 - what changed and how to deploy
+
+NEW
+- try.html: "Try ZED free". No sign-up. Visitors chat with ZED for a few free messages a day (set in Supabase settings: try_daily_limit).
+- "Try Z free" link added to the menu of every page (js/static.js).
+- pricing.html: three plans. General (free), Pro (price comes from Admin > Settings), Pro Max (contact the founder for the price).
+- Admin tier picker now offers general, pro, pro_max.
+
+DEPLOY (in this order)
+1. Supabase > SQL Editor: run supabase/upgrade-tiers-v12.sql once.
+   It renames tiers (basic -> general, plus/pro_plus -> pro_max) and resets tier_limits to 100 / 400 / 1000. Change them in Admin > Settings if you want other numbers.
+2. Supabase > Edge Functions: deploy zed-ai (replaces the old zed-ai function) and the new zed-try function. zed-ai imports ../_shared/providers.ts, so deploy the whole supabase/functions folder.
+   Optional secret for zed-try: TRY_SALT (any random text).
+3. Netlify: drag the whole website folder to app.netlify.com/drop.
+
+AI KEYS (any company)
+- Add any key under AI keys in admin. The company is detected from the key:
+  AIza... Google Gemini, sk-ant-... Anthropic, sk-or-... OpenRouter, gsk_... Groq, xai-... xAI, sk-... OpenAI.
+- Keys from other companies (Mistral, DeepSeek, Together and others) also work if you fill in their web address (base_url) and model name in the key row.
+- Basic pool (General and the free preview) and Pro pool work the same as before.
+
+NOT IN THIS BUILD YET
+- Admin screen for uploading a General / Pro / Pro Max app build (the app_builds table and my_build() function are ready; the upload screen is the next piece).
+- Admin screen for choosing the company and model when adding a key (the database columns exist; the admin form still only asks for the key).
+- The Z app itself: the General build with fewer features, the Pro and Pro Max feature sets, and the credit limits inside the app. This is in the ZED app project, not the website.
